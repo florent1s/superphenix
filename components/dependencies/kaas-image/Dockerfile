@@ -47,7 +47,7 @@ RUN qemu-img resize image.qcow2 5G \
  && guestfish --remote mount /dev/sda1 / \
  && guestfish --remote sh "growpart /dev/sda 1 --verbose" \
  && guestfish --remote sh "resize2fs /dev/sda1" \
- && guestfish --remote sh "apt update -q && apt install -yq qemu-guest-agent cron haproxy" \
+ && guestfish --remote sh "apt update -q && apt install -yq qemu-guest-agent cron haproxy syslog-ng" \
 # Install containerd & runc
  && guestfish --remote sh "curl -L https://github.com/containerd/containerd/releases/download/v${CONTAINERD_VERSION}/containerd-${CONTAINERD_VERSION}-linux-amd64.tar.gz | tar -C /usr/local -xz" \
  && guestfish --remote sh "curl -L https://github.com/opencontainers/runc/releases/download/v${RUNC_VERSION}/runc.amd64 -o runc.amd64" \
@@ -72,6 +72,9 @@ RUN qemu-img resize image.qcow2 5G \
  && guestfish --remote sh "curl -sSL https://raw.githubusercontent.com/kubernetes/release/v${RELEASE_VERSION}/cmd/krel/templates/latest/kubeadm/10-kubeadm.conf | tee /usr/lib/systemd/system/kubelet.service.d/10-kubeadm.conf" \
  && guestfish --remote sh "mkdir -p /etc/kubernetes/manifests" \
  && guestfish --remote sh "systemctl enable kubelet" \
+ # Redirect kubelet logs into dmesg
+ && guestfish --remote sh "printf '[Unit]\nWants=kubelet.service\nAfter=kubelet.service\n[Service]\nExecStart=/bin/journalctl -afu kubelet --cursor-file=/var/log/kubelet.cursor\nStandardOutput=append:/dev/kmsg\n[Install]\nWantedBy=multi-user.target' > /usr/lib/systemd/system/kubelet-log.service" \
+ && guestfish --remote sh "systemctl enable kubelet-log" \
 # Install CNI Plugins
  && guestfish --remote sh "mkdir -p /opt/cni/bin" \
  && guestfish --remote sh "curl -L https://github.com/containernetworking/plugins/releases/download/v${CNI_PLUGINS_VERSION}/cni-plugins-linux-amd64-v${CNI_PLUGINS_VERSION}.tgz -o cni-plugins.tgz"  \
